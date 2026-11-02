@@ -1,0 +1,10 @@
+# --- web app ---
+flask>=3.0
+reportlab>=4.0
+# --- model package (same as stock_price_predictV2/requirements.txt) ---
+pandas
+numpy
+scikit-learn
+matplotlib
+joblib
+yfinance

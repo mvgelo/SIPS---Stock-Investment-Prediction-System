@@ -1,16 +1,5 @@
-// Tiny SVG charting (no libraries). One function: drawChart(host, options).
-//
-// options = {
-//   height: 300,
-//   series:  [{ name, color, dashed, width, area, markerR, points: [{x:'YYYY-MM-DD', y, real?}] }],   // real:false = interpolated, no marker
-//   candles: [{ x, o, h, l, c }],                       // optional, drawn instead of/in addition to lines
-//   marks:   [{ x, y, r, fill, stroke, shape:'circle'|'diamond' }],
-//   notes:   [{ x, y, text, dx, dy, anchor, color, weight }],
-//   xDomain: ['YYYY-MM-DD', 'YYYY-MM-DD'],              // force the x axis to cover at least this span (e.g. the whole calendar month)
-//   daily:   true,                                      // one x tick per calendar day (thinned automatically when crowded)
-//   xTicks:  ['YYYY-MM-DD', ...],                       // optional fixed x ticks (default: evenly spaced)
-//   hover:   { points: [{ x, y, data }], tooltip: (data) => Node },
-// }
+
+
 import { clear, dayNum, h, mmdd, monthName, monYear, parseDay, titleCase } from './util.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -19,7 +8,7 @@ const S = (tag, attrs = {}) => {
   for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
   return e;
 };
-const UP = '#15803D', DOWN = '#B91C1C', GRID = '#E2E8F0', LABEL = '#64748B';
+const UP = 'var(--fav)', DOWN = 'var(--unfav)', GRID = 'var(--grid)', LABEL = 'var(--text-2)';
 
 function niceTicks(min, max, count) {
   const span = max - min || 1;
@@ -69,12 +58,12 @@ export function drawChart(host, o) {
       lab.textContent = t.toFixed(dec);
       svg.append(lab);
     }
-    // x ticks
+
     let xt, dayStep = 0, wide = true;
     const span = Math.round((dataMax - dataMin) / 864e5);
     if (o.xTicks) xt = o.xTicks.map(parseDay);
     else if (o.daily) {
-      // every day if its label fits (compact "21" labels need ~22px, "MM-DD" ~54px); otherwise thin to evenly spaced days
+
       const fit = Math.floor(pw / 22);
       if (span + 1 <= fit) { dayStep = 1; wide = span + 1 <= Math.floor(pw / 54); }
       else { dayStep = Math.max(1, Math.ceil(span / Math.max(2, Math.floor(pw / 56)))); wide = true; }
@@ -87,14 +76,14 @@ export function drawChart(host, o) {
     const longRange = dataMax - dataMin > 400 * 864e5;
     xt.forEach((t, i) => {
       if (o.daily) {
-        svg.append(S('line', { x1: X(t), x2: X(t), y1: m.t, y2: m.t + ph, stroke: dayStep === 1 ? '#F1F5F9' : 'none', 'stroke-width': 1 }));
-        svg.append(S('line', { x1: X(t), x2: X(t), y1: m.t + ph, y2: m.t + ph + 4, stroke: '#CBD5E1', 'stroke-width': 1 }));
+        svg.append(S('line', { x1: X(t), x2: X(t), y1: m.t, y2: m.t + ph, stroke: dayStep === 1 ? GRID : 'none', 'stroke-width': 1 }));
+        svg.append(S('line', { x1: X(t), x2: X(t), y1: m.t + ph, y2: m.t + ph + 4, stroke: GRID, 'stroke-width': 1 }));
       }
       const lab = S('text', { x: X(t), y: H - m.b + 20, 'text-anchor': 'middle', 'font-size': 11, fill: LABEL });
-      if (o.daily && dayStep === 1 && !wide) {                       // 21 22 23 … with the month on a second line
+      if (o.daily && dayStep === 1 && !wide) {
         lab.textContent = dayNum(t);
         if (i === 0 || dayNum(t) === '01') {
-          const mo = S('text', { x: X(t), y: H - m.b + 34, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 600, fill: '#94A3B8' });
+          const mo = S('text', { x: X(t), y: H - m.b + 34, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 600, fill: LABEL });
           mo.textContent = monthName(t).toUpperCase();
           svg.append(mo);
         }
@@ -102,7 +91,6 @@ export function drawChart(host, o) {
       svg.append(lab);
     });
 
-    // candles
     const cs = o.candles || [];
     if (cs.length) {
       const cw = Math.max(1.5, Math.min(14, (pw / cs.length) * 0.62));
@@ -113,20 +101,23 @@ export function drawChart(host, o) {
         svg.append(S('rect', { x: x - cw / 2, y: top, width: cw, height: bh, fill: col, rx: 1 }));
       }
     }
-    // series
+
     for (const s of o.series || []) {
       if (!s.points.length) continue;
       const pts = s.points.map((p) => [X(parseDay(p.x)), Y(p.y)]);
       const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
       if (s.area) {
         const base = m.t + ph;
-        svg.append(S('path', { d: `${d} L${pts[pts.length - 1][0].toFixed(1)} ${base} L${pts[0][0].toFixed(1)} ${base} Z`, fill: s.color, 'fill-opacity': 0.07 }));
+        const gid = 'ar' + Math.random().toString(36).slice(2, 8), defs = S('defs'), lg = S('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
+        lg.append(S('stop', { offset: '0%', 'stop-color': s.color, 'stop-opacity': 0.2 }), S('stop', { offset: '100%', 'stop-color': s.color, 'stop-opacity': 0 }));
+        defs.append(lg); svg.append(defs);
+        svg.append(S('path', { d: `${d} L${pts[pts.length - 1][0].toFixed(1)} ${base} L${pts[0][0].toFixed(1)} ${base} Z`, fill: `url(#${gid})` }));
       }
       svg.append(S('path', { d, fill: 'none', stroke: s.color, 'stroke-width': s.width || 2.25, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
         'stroke-dasharray': s.dashed ? '6 5' : null }));
       if (s.markerR) s.points.forEach((pt, i) => { if (pt.real !== false) svg.append(S('circle', { cx: pts[i][0], cy: pts[i][1], r: s.markerR, fill: s.color })); });
     }
-    // marks
+
     for (const k of o.marks || []) {
       const cx = X(parseDay(k.x)), cy = Y(k.y), r = k.r || 5;
       if (k.shape === 'diamond') {
@@ -135,21 +126,20 @@ export function drawChart(host, o) {
         svg.append(S('circle', { cx, cy, r, fill: k.fill, stroke: k.stroke || 'none', 'stroke-width': k.stroke ? 2.5 : 0 }));
       }
     }
-    // notes
+
     for (const n of o.notes || []) {
       const t = S('text', { x: X(parseDay(n.x)) + (n.dx || 0), y: Y(n.y) + (n.dy || 0), 'text-anchor': n.anchor || 'start', 'font-size': 12,
-        'font-weight': n.weight || 600, fill: n.color || '#0F172A' });
+        'font-weight': n.weight || 600, fill: n.color || 'var(--actual)' });
       t.textContent = n.text;
       svg.append(t);
     }
     host.append(svg);
 
-    // hover
     const hv = o.hover;
     if (hv && hv.points.length) {
       const pts = hv.points.map((p) => ({ ms: parseDay(p.x), y: p.y, data: p.data })).sort((a, b) => a.ms - b.ms);
-      const guide = S('line', { y1: m.t, y2: m.t + ph, stroke: '#94A3B8', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' });
-      const dot = S('circle', { r: 5, fill: '#0F172A', stroke: '#fff', 'stroke-width': 2, visibility: 'hidden' });
+      const guide = S('line', { y1: m.t, y2: m.t + ph, stroke: LABEL, 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' });
+      const dot = S('circle', { r: 5, fill: 'var(--actual)', stroke: 'var(--bg-surface)', 'stroke-width': 2, visibility: 'hidden' });
       const tip = h('div', { class: 'tooltip', hidden: true });
       const cap = S('rect', { x: m.l, y: m.t, width: pw, height: ph, fill: 'transparent' });
       svg.append(guide, dot, cap);
@@ -186,7 +176,6 @@ export function drawChart(host, o) {
   }
 }
 
-// Little legend line used above the charts (solid or dashed sample + label).
 export function legendItem(color, label, dashed = false, diamond = false) {
   const sample = document.createElementNS(NS, 'svg');
   sample.setAttribute('width', 30); sample.setAttribute('height', 10); sample.setAttribute('viewBox', '0 0 30 10');

@@ -125,6 +125,14 @@ def create_app():
         model.change_password(session["acc_id"], data.get("current") or "", data.get("new") or "")
         return jsonify({"ok": True})
 
+    @app.post("/api/account/username")
+    @login_required
+    def change_username():
+        data = request.get_json(silent=True) or {}
+        name = model.change_username(session["acc_id"], data.get("username") or "", data.get("password") or "")
+        session["name"] = name
+        return jsonify({"user": {"id": session["acc_id"], "name": name}})
+
     @app.get("/api/fx")
     @login_required
     def rate():
@@ -164,6 +172,14 @@ def create_app():
         items = [row(t) for t in model.watchlist(session["acc_id"])]
         as_of = max((i["date"] for i in items if "date" in i), default=None)
         return jsonify({"items": items, "data_as_of": as_of})
+
+    @app.get("/api/watchlist/<ticker>")
+    @login_required
+    def get_watchlist_item(ticker):
+        t, bad = stock_or_error(ticker)
+        if bad:
+            return bad
+        return jsonify(row(t))
 
     @app.post("/api/watchlist")
     @login_required

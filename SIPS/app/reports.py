@@ -28,7 +28,7 @@ pdfmetrics.registerFont(TTFont("DejaVu", str(_FONT_DIR / "DejaVuSans.ttf")))
 pdfmetrics.registerFont(TTFont("DejaVu-Bold", str(_FONT_DIR / "DejaVuSans-Bold.ttf")))
 pdfmetrics.registerFontFamily("DejaVu", normal="DejaVu", bold="DejaVu-Bold", italic="DejaVu", boldItalic="DejaVu-Bold")
 
-DARK, VIOLET, GRID, SLATE, BLUE, AMBER = "#0F172A", "#7C3AED", "#E2E8F0", "#64748B", "#2563EB", "#F59E0B"
+DARK, GRID, SLATE, BLUE, AMBER = "#0F172A", "#E2E8F0", "#64748B", "#2563EB", "#F59E0B"
 TIMING = {
     "favorable": ("FAVORABLE", "#DCFCE7", "#15803D"),
     "neutral": ("NEUTRAL", "#E2E8F0", "#334155"),
@@ -125,7 +125,7 @@ def chart_forecast(pred):
     xs = [pd.Timestamp(cur["date"])] + [pd.Timestamp(f["date"]) for f in pred["forecast"]]
     ys = [cur["price"]] + [f["predicted"] for f in pred["forecast"]]
     fig, ax = plt.subplots(figsize=(7.4, 2.6))
-    ax.plot(xs, ys, color=VIOLET, ls="--", marker="o", ms=3.5, lw=1.8, label="Predicted")
+    ax.plot(xs, ys, color=BLUE, ls="--", marker="o", ms=3.5, lw=1.8, label="Predicted")
     ax.scatter([xs[0]], [ys[0]], color=DARK, s=60, zorder=5, edgecolor="white", linewidth=1.5, label=f"Current {_usd(cur['price'])}")
     ax.legend(frameon=False, fontsize=7.5, loc="best")
     _style(ax)
@@ -138,10 +138,10 @@ def chart_backtest(pred):
     d = [pd.Timestamp(r["date"]) for r in pm]
     fig, ax = plt.subplots(figsize=(7.4, 2.6))
     ax.plot(d, [r["actual"] for r in pm], color=DARK, lw=1.8, marker="o", ms=2.5, label="Actual")
-    ax.plot(d, [r["predicted"] for r in pm], color=VIOLET, lw=1.6, ls="--", marker="o", ms=2.5, label="Model Prediction")
+    ax.plot(d, [r["predicted"] for r in pm], color=BLUE, lw=1.6, ls="--", marker="o", ms=2.5, label="Model Prediction")
     rec = pred.get("track_record") or []
     if rec:
-        ax.scatter([pd.Timestamp(r["date"]) for r in rec], [r["predicted"] for r in rec], marker="D", color=VIOLET,
+        ax.scatter([pd.Timestamp(r["date"]) for r in rec], [r["predicted"] for r in rec], marker="D", color=BLUE,
                    edgecolor="white", s=26, zorder=5, label="Live Prediction (Made Day Before)")
     ax.legend(frameon=False, fontsize=7.5, loc="best")
     _style(ax)

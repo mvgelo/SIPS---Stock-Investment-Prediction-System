@@ -1,13 +1,17 @@
-// Router + session handling.
+
 import { api } from './api.js';
 import { accountPage } from './pages/account.js';
 import { loginPage } from './pages/login.js';
 import { predictPage } from './pages/predict.js';
 import { reportsPage } from './pages/reports.js';
+import { settingsPage } from './pages/settings.js';
 import { stockPage } from './pages/stock.js';
 import { watchlistPage } from './pages/watchlist.js';
 import { bootSkeleton, go, modal, toast } from './ui.js';
 import { forecastLength, h, state } from './util.js';
+import { theme } from './theme.js';
+
+theme.init();
 
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
@@ -17,7 +21,7 @@ function parseHash() {
 }
 
 async function loadFx() {
-  try { state.fx = await api.fx(); } catch { /* keep the default */ }
+  try { state.fx = await api.fx(); } catch {  }
 }
 
 let navId = 0;
@@ -26,27 +30,27 @@ async function route() {
   const mine = ++navId;
   if (name === 'login') { if (state.user) return go('#/watchlist'); return loginPage({ expired: params.expired === '1' }); }
   if (!state.user) return go('#/login');
-  window.scrollTo(0, 0);
   try {
     if (name === 'watchlist') await watchlistPage();
     else if (name === 'stock' && arg) await stockPage(arg);
     else if (name === 'predict') await predictPage(arg, params);
     else if (name === 'reports') await reportsPage(params);
     else if (name === 'account') accountPage();
+    else if (name === 'settings') settingsPage();
     else go('#/watchlist');
   } catch (e) {
     if (mine === navId) { console.error(e); toast(e.message || 'Something went wrong.', 'error'); }
   }
 }
 
-// ---------- session: heartbeat + inactivity warning (SRS FR-AUTH02) ----------
 let sessionMs = 15 * 60000, lastActivity = Date.now(), lastPing = 0, warn = null;
 const bump = () => {
   if (warn || !state.user) return;
   lastActivity = Date.now();
-  if (Date.now() - lastPing > 4 * 60000) { lastPing = Date.now(); api.me().catch(() => {}); }   // keeps the server session alive while the user is active
+  if (Date.now() - lastPing > 4 * 60000) { lastPing = Date.now(); api.me().catch(() => {}); }
 };
-['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach((ev) => window.addEventListener(ev, bump, { passive: true }));
+['mousemove', 'keydown', 'click', 'touchstart'].forEach((ev) => window.addEventListener(ev, bump, { passive: true }));
+window.addEventListener('scroll', bump, { passive: true, capture: true });
 
 function expire() {
   forecastLength.reset();
@@ -79,20 +83,20 @@ window.addEventListener('hashchange', route);
 window.addEventListener('logged-in', async (e) => {
   forecastLength.reset();
   state.user = e.detail; lastActivity = Date.now(); lastPing = Date.now();
-  try { sessionMs = (await api.me()).session_minutes * 60000; } catch { /* default */ }
+  try { sessionMs = (await api.me()).session_minutes * 60000; } catch {  }
   await loadFx();
   go('#/watchlist');
 });
 window.addEventListener('logout', async () => {
   forecastLength.reset();
-  try { await api.logout(); } catch { /* already gone */ }
+  try { await api.logout(); } catch {  }
   state.user = null;
   go('#/login');
 });
 window.addEventListener('session-expired', () => { if (!state.user) return; state.user = null; location.hash = '#/login?expired=1'; });
 
 (async function boot() {
-  bootSkeleton();                                         // placeholder layout until we know whether you are signed in
+  bootSkeleton();
   try {
     const me = await api.me();
     state.user = me.user; sessionMs = me.session_minutes * 60000;

@@ -1,12 +1,10 @@
-// Markets only trade on weekdays, but every chart in the app works on CALENDAR days so dates never jump:
-// each day between the first and last point gets a point. Weekends/holidays are filled by a straight line
-// between the neighbouring trading days (real:false) and show as "Market closed" in tooltips.
+
+
 import { parseDay } from './util.js';
 
 const DAY = 864e5;
 export const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-// points: [{x:'YYYY-MM-DD', y}] (trading days)  ->  [{x, y, real}] for every calendar day
 export function fillDaily(points) {
   if (points.length < 2) return points.map((p) => ({ ...p, real: true }));
   const sorted = [...points].sort((a, b) => parseDay(a.x) - parseDay(b.x));
@@ -21,10 +19,6 @@ export function fillDaily(points) {
   return out;
 }
 
-// rows: trading-day records [{date, ...}]  ->  one entry per calendar day:
-// {x, y, real, row, last}   row = that day's record (real days), last = most recent trading-day record on/before it
-// opts.before = the trading-day record just before `rows` (e.g. the Friday before a month that opens on a weekend);
-// opts.from   = first calendar day to keep. Together they let the chart start exactly on the window's first day.
 export function dailyRows(rows, key, opts = {}) {
   const src = opts.before ? [opts.before, ...rows] : rows;
   const byDate = new Map(src.map((r) => [r.date, r]));

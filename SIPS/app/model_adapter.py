@@ -65,15 +65,14 @@ def init():
 def ensure_default_account():
     """First start: create the default login (config.DEFAULT_USER / DEFAULT_PASSWORD) if it doesn't exist.
 
-    A brand-new default account also gets the bundled NVDA sample data on its watchlist so the app is usable
-    offline straight away. An existing account (even one whose password was changed) is left untouched.
+    Only runs on a brand-new database (no accounts at all). The account also gets the bundled NVDA sample data on
+    its watchlist so the app is usable offline straight away. Once the client changes the username or password,
+    nothing here ever recreates or resets the default login.
     """
     if not config.CREATE_DEFAULT_USER:
         return None
-    wanted = config.DEFAULT_USER.lower()
-    for acc in list_accounts():
-        if acc["name"].lower() == wanted:
-            return acc["accID"]
+    if list_accounts():                    # any existing account (even a renamed default) -> never create another
+        return None
     try:
         acc_id = _api.create_account(config.DEFAULT_USER, config.DEFAULT_PASSWORD)
     except ValueError:
@@ -118,6 +117,23 @@ def change_password(acc_id, current, new):
         raise AdapterError("New password must be at least 6 characters.")
     with _db.connect() as conn:
         conn.execute("UPDATE accounts SET password = ? WHERE accID = ?", (_db._hash_password(new), acc_id))
+
+
+def change_username(acc_id, new_name, password):
+    """Rename the account. Needs the current password. Returns the new (trimmed) name."""
+    new_name = (new_name or "").strip()
+    old = account_name(acc_id)
+    if not old or _api.login(old, password) is None:
+        raise AdapterError("Current password is incorrect.")
+    if not 3 <= len(new_name) <= 32:
+        raise AdapterError("Username must be 3 to 32 characters.")
+    if any(c.isspace() for c in new_name):
+        raise AdapterError("Username cannot contain spaces.")
+    if any(a["name"].lower() == new_name.lower() and a["accID"] != acc_id for a in list_accounts()):
+        raise AdapterError("That username is already taken.")
+    with _db.connect() as conn:
+        conn.execute("UPDATE accounts SET name = ? WHERE accID = ?", (new_name, acc_id))
+    return new_name
 
 
 # --------------------------------------------------------------------------- #

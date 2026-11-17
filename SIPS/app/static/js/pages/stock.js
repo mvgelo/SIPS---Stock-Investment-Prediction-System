@@ -1,8 +1,8 @@
 import { api } from '../api.js';
 import { drawChart } from '../charts.js';
 import { dailyRows } from '../daily.js';
-import { btn, chartSkeleton, confirmDialog, emptyState, go, segmented, shell, skelText, tableSkeletonRows, toast } from '../ui.js';
-import { chgClass, clear, compact, dayLabel, h, icon, initials, intFmt, php, pct, titleCase, usd } from '../util.js';
+import { btn, chartSkeleton, confirmDialog, emptyState, go, segmented, shell, skelText, statCard, statCardSkeleton, tableSkeletonRows, toast } from '../ui.js';
+import { chgClass, clear, COLORS, compact, dayLabel, h, icon, initials, intFmt, php, pct, titleCase, usd } from '../util.js';
 
 const RANGES = ['1W', '1M', '3M', '6M', '1Y', 'ALL'];
 const PAGE = 10;
@@ -13,12 +13,12 @@ export async function stockPage(ticker) {
   const cache = {};
   let range = '1M', kind = 'line', rows = [], page = 0;
 
-  content.append(h('div', { class: 'crumbs' }, h('a', { href: '#/watchlist' }, 'Watchlist'), icon('right', 14, '#64748B'), h('span', {}, ticker)));
-  const headSlot = h('div', {}, h('div', { class: 'card stock-head', role: 'status', 'aria-label': 'Loading stock' },
+  const headSlot = h('div', { class: 'stock-actions' }, h('div', { class: 'card stock-head', role: 'status', 'aria-label': 'Loading stock' },
     h('div', { class: 'skel', style: { width: '56px', height: '56px', borderRadius: '14px' } }),
     h('div', { style: { display: 'grid', gap: '8px' } }, skelText('90px', 22), skelText('150px', 12)),
     h('div', { style: { display: 'grid', gap: '8px', paddingLeft: '24px' } }, skelText('170px', 28), skelText('110px', 12)),
     h('div', { class: 'spacer' }), h('div', { class: 'skel', style: { width: '170px', height: '40px' } }), h('div', { class: 'skel', style: { width: '130px', height: '40px' } })));
+  const statsSlot = h('div', { class: 'stat-grid', 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map(statCardSkeleton));
   const chartHost = h('div', { class: 'chart-host' }, chartSkeleton(320));
   const TABLE_COLS = ['90px', '46px', '46px', '46px', '50px', '84px', '44px'];
   const tbody = h('tbody', {}, tableSkeletonRows(PAGE, TABLE_COLS)), foot = h('div', { class: 'table-foot' }, skelText('180px', 12), skelText('70px', 28));
@@ -33,7 +33,8 @@ export async function stockPage(ticker) {
     h('div', { class: 'card-head', style: { padding: '16px 24px' } }, h('span', { class: 'card-title' }, 'Historical Data')),
     h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {},
       h('th', {}, 'DATE'), ...['OPEN', 'HIGH', 'LOW', 'CLOSE', 'CLOSE (₱)', 'VOLUME'].map((t) => h('th', { class: 'r' }, t)))), tbody)), foot);
-  content.append(headSlot, chartCard, tableCard);
+  content.fixed.append(headSlot);
+  content.scroller.append(statsSlot, chartCard, tableCard);
 
   function header(s) {
     const up = s.change >= 0;
@@ -51,6 +52,13 @@ export async function stockPage(ticker) {
       btn('Run prediction', { kind: 'primary', ico: 'trend', onClick: () => go(`#/predict/${ticker}`) })));
   }
 
+  function stats() {
+    const r = rows[rows.length - 1];
+    if (!r) { clear(statsSlot); return; }
+    statsSlot.removeAttribute('aria-hidden');
+    clear(statsSlot).append(statCard('Open', usd(r.open), dayLabel(r.date)), statCard('High', usd(r.high), `≈ ${php(r.high)}`),
+      statCard('Low', usd(r.low), `≈ ${php(r.low)}`), statCard('Volume', compact(r.volume), 'shares traded'));
+  }
   function tooltip(p) {
     const kv = (k, v) => h('div', { class: 'kv' }, h('span', {}, titleCase(k)), h('b', { class: 'num' }, v));
     const r = p.row;
@@ -60,11 +68,11 @@ export async function stockPage(ticker) {
       kv('Close', usd(r.close)), kv('Close (₱)', php(r.close)), kv('Volume', compact(r.volume)));
   }
   function drawPrice() {
-    const days = dailyRows(rows, 'close');                // every calendar day, weekends/holidays marked "Market closed"
+    const days = dailyRows(rows, 'close');
     const opts = { height: 320, label: `${ticker} price history`, daily: true,
       hover: { points: days.map((p) => ({ x: p.x, y: p.y, data: p })), tooltip } };
     if (kind === 'candle') opts.candles = rows.map((r) => ({ x: r.date, o: r.open, h: r.high, l: r.low, c: r.close }));
-    else opts.series = [{ name: 'Close', color: '#0F172A', width: 2.5, area: true, points: days.map((p) => ({ x: p.x, y: p.y, real: p.real })) }];
+    else opts.series = [{ name: 'Close', color: COLORS.actual, width: 2.5, area: true, points: days.map((p) => ({ x: p.x, y: p.y, real: p.real })) }];
     drawChart(chartHost, opts);
   }
   function renderTable() {
@@ -85,7 +93,7 @@ export async function stockPage(ticker) {
   }
 
   async function loadRange() {
-    if (!cache[range]) {                                   // not fetched yet: show placeholders while we wait
+    if (!cache[range]) {
       clear(chartHost).append(chartSkeleton(320));
       clear(tbody).append(...tableSkeletonRows(PAGE, TABLE_COLS));
     }
@@ -93,11 +101,12 @@ export async function stockPage(ticker) {
       const r = cache[range] || (cache[range] = await api.history(ticker, range));
       rows = r.rows;
       if (!headSlot.querySelector('.stock-head .big')) header(r.summary);
-      drawPrice(); renderTable();
+      drawPrice(); renderTable(); stats();
     } catch (e) {
       if (e.status === 403) {
-        content.replaceChildren(h('div', { class: 'card' }, emptyState('star', `${ticker} isn't on your watchlist`, 'Add it from the Watchlist page to see its history and predictions.', btn('Go to watchlist', { kind: 'primary', onClick: () => go('#/watchlist') }))));
-      } else { clear(chartHost).append(h('div', { class: 'banner error' }, e.message)); clear(tbody); clear(headSlot); }
+        content.fixed.replaceChildren();
+        content.scroller.replaceChildren(h('div', { class: 'card' }, emptyState('star', `${ticker} isn't on your watchlist`, 'Add it from the Watchlist page to see its history and predictions.', btn('Go to watchlist', { kind: 'primary', onClick: () => go('#/watchlist') }))));
+      } else { clear(chartHost).append(h('div', { class: 'banner error' }, e.message)); clear(tbody); clear(headSlot); clear(statsSlot); }
     }
   }
   await loadRange();

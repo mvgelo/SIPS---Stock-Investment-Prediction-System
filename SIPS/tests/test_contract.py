@@ -144,6 +144,7 @@ class AppFlow(unittest.TestCase):
         cls.app = create_app()
         model.create_account("alice", "alicepass")
         model.create_account("bob", "bobpass1")
+        model.create_account("carol", "carolpass1")
 
     def setUp(self):                                       # every test starts with empty watchlists
         for name in ("alice", "bob"):
@@ -249,6 +250,29 @@ class AppFlow(unittest.TestCase):
             self.assertIsNotNone(model.login("user", "changed-pw1"))
         finally:
             model.change_password(acc, "changed-pw1", "pass1234")
+
+    def test_change_username(self):
+        c = self.client("carol", "carolpass1")
+        url = "/api/account/username"
+        self.assertEqual(c.post(url, json={"username": "carol2", "password": "wrong"}, headers=H).status_code, 422)
+        self.assertEqual(c.post(url, json={"username": "ab", "password": "carolpass1"}, headers=H).status_code, 422)
+        self.assertEqual(c.post(url, json={"username": "User", "password": "carolpass1"}, headers=H).status_code, 422)   # taken (any case)
+        r = c.post(url, json={"username": "carol2", "password": "carolpass1"}, headers=H)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(c.get("/api/me").get_json()["user"]["name"], "carol2")
+        self.assertIsNone(model.login("carol", "carolpass1"))
+        self.assertIsNotNone(model.login("carol2", "carolpass1"))
+        c.post(url, json={"username": "carol", "password": "carolpass1"}, headers=H)
+
+    def test_renamed_default_account_is_not_recreated(self):
+        acc = model.login("user", "pass1234")
+        model.change_username(acc, "boss", "pass1234")
+        try:
+            model.ensure_default_account()                 # what every app start does
+            self.assertIsNone(model.login("user", "pass1234"))
+            self.assertIsNotNone(model.login("boss", "pass1234"))
+        finally:
+            model.change_username(acc, "user", "pass1234")
 
     def test_change_password(self):
         c = self.client("bob", "bobpass1")

@@ -14,7 +14,7 @@ python run.py                                 # http://127.0.0.1:5000
 
 Sign in with **`user` / `pass1234`**. That account is created automatically the first time the app starts
 (no `manage.py` step), with the bundled NVDA sample data already on its watchlist so it works offline.
-Change the password any time from the Account page; the app never overwrites it afterwards.
+Change the username and/or password any time from the Account page; the app never recreates or resets the default login afterwards (even if you rename it).
 
 * **More stocks:** type a ticker in the app (e.g. `AAPL`). The model downloads ~5 years of history from Yahoo Finance
   (`yfinance`, internet needed).

@@ -1,4 +1,4 @@
-// Every call to the Python backend goes through here.
+
 async function request(method, url, body) {
   const res = await fetch(url, {
     method, credentials: 'same-origin',
@@ -6,7 +6,7 @@ async function request(method, url, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = null;
-  try { data = await res.json(); } catch { /* not json */ }
+  try { data = await res.json(); } catch {  }
   if (!res.ok) {
     const e = new Error((data && data.error) || `Request failed (${res.status})`);
     e.status = res.status;
@@ -22,9 +22,11 @@ export const api = {
   logout: () => request('POST', '/api/logout'),
   me: () => request('GET', '/api/me'),
   changePassword: (current, next) => request('POST', '/api/account/password', { current, new: next }),
+  changeUsername: (username, password) => request('POST', '/api/account/username', { username, password }),
   fx: () => request('GET', '/api/fx'),
   suggest: (text) => request('GET', '/api/suggest?' + q({ q: text })),
   watchlist: () => request('GET', '/api/watchlist'),
+  watchlistItem: (ticker) => request('GET', '/api/watchlist/' + encodeURIComponent(ticker)),
   addStock: (ticker) => request('POST', '/api/watchlist', { ticker }),
   removeStock: (ticker) => request('DELETE', '/api/watchlist/' + encodeURIComponent(ticker)),
   history: (ticker, range) => request('GET', `/api/stocks/${encodeURIComponent(ticker)}/history?` + q({ range })),

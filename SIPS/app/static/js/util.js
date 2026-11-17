@@ -1,30 +1,30 @@
-// Small helpers shared by every page: DOM builder, icons, number/date formatting, global state.
+
+
+export const COLORS = { brand: 'var(--brand)', actual: 'var(--actual)', predicted: 'var(--predicted)', up: 'var(--fav)', down: 'var(--unfav)', muted: 'var(--text-2)', grid: 'var(--grid)' };
 
 export const state = {
-  user: null,                         // {id, name}
+  user: null,
   fx: { rate: 61.82, date: null, source: 'fallback' },
 };
 
-// ---------- forecast length (shared by the Prediction Center and Reports; survives page changes and reloads) ----------
 const LEN_MAX = { days: 365, weeks: 52, months: 12 };
 const LEN_KEY = 'sips.forecastLength';
 const LEN_DEFAULT = { amount: 1, unit: 'weeks' };
 export const forecastLength = {
   valid(v) { return !!v && LEN_MAX[v.unit] && Number.isInteger(v.amount) && v.amount >= 1 && v.amount <= LEN_MAX[v.unit]; },
   get() {
-    try { const v = JSON.parse(sessionStorage.getItem(LEN_KEY)); if (this.valid(v)) return { amount: v.amount, unit: v.unit }; } catch { /* none saved */ }
+    try { const v = JSON.parse(sessionStorage.getItem(LEN_KEY)); if (this.valid(v)) return { amount: v.amount, unit: v.unit }; } catch {  }
     return { ...LEN_DEFAULT };
   },
-  set(v) { if (this.valid(v)) { try { sessionStorage.setItem(LEN_KEY, JSON.stringify({ amount: v.amount, unit: v.unit })); } catch { /* storage blocked */ } } },
-  fromParams(params = {}) {            // ?n=2&u=weeks in the URL wins over the saved value (and becomes the saved value)
+  set(v) { if (this.valid(v)) { try { sessionStorage.setItem(LEN_KEY, JSON.stringify({ amount: v.amount, unit: v.unit })); } catch {  } } },
+  fromParams(params = {}) {
     const v = { amount: Number(params.n), unit: params.u };
     if (this.valid(v)) { this.set(v); return v; }
     return this.get();
   },
-  reset() { try { sessionStorage.removeItem(LEN_KEY); } catch { /* ignore */ } },
+  reset() { try { sessionStorage.removeItem(LEN_KEY); } catch {  } },
 };
 
-// ---------- DOM ----------
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -32,7 +32,7 @@ export function h(tag, attrs = {}, ...kids) {
     if (k === 'class') el.className = v;
     else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (k === 'html') el.innerHTML = v;                 // only ever used with static icon markup
+    else if (k === 'html') el.innerHTML = v;
     else if (k in el && k !== 'list' && typeof v !== 'object') { try { el[k] = v; } catch { el.setAttribute(k, v); } }
     else el.setAttribute(k, v === true ? '' : v);
   }
@@ -48,12 +48,14 @@ export function append(el, kids) {
 }
 export const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
 
-// ---------- icons (Lucide paths) ----------
 const P = {
   star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   trend: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
   file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
   user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  settings: '<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>',
+  sun: '<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41\"/>',
+  moon: '<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
   search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
   check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
@@ -81,7 +83,6 @@ export function icon(name, size = 20, color = 'currentColor', sw = 2) {
   return s;
 }
 
-// ---------- formatting ----------
 const nf = (v, d = 2) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const usd = (v) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−$' : '$') + nf(Math.abs(v)));
 export const php = (v, rate = state.fx.rate) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−₱' : '₱') + nf(Math.abs(v * rate)));
@@ -93,7 +94,7 @@ export function compact(v) {
 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n) => String(n).padStart(2, '0');
-export const parseDay = (s) => Date.parse(s + 'T00:00:00Z');             // 'YYYY-MM-DD' -> ms (UTC, no timezone drift)
+export const parseDay = (s) => Date.parse(s + 'T00:00:00Z');
 export function dayLabel(s) { const d = new Date(parseDay(s)); return `${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCDate())}, ${d.getUTCFullYear()}`; }
 export function shortDay(s) { const d = new Date(parseDay(s)); return `${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCDate())}`; }
 export function mmdd(ms) { const d = new Date(ms); return `${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
@@ -101,7 +102,7 @@ export function dayNum(ms) { return pad(new Date(ms).getUTCDate()); }
 export function monthName(ms) { return MONTHS[new Date(ms).getUTCMonth()]; }
 export function monDay(ms) { const d = new Date(ms); return `${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCDate())}`; }
 export function monYear(ms) { const d = new Date(ms); return `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; }
-export function stamp(unix) {                                             // 2026-10-20 21:13 (local time)
+export function stamp(unix) {
   const d = new Date(unix * 1000);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
@@ -109,7 +110,7 @@ export function stampShort(unix) {
   const d = new Date(unix * 1000);
   return `${MONTHS[d.getMonth()]} ${pad(d.getDate())}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-// "forecast: current → next 1 week" -> "Forecast: Current → Next 1 Week" (first letter of every word; used for labels, not sentences)
+
 export const titleCase = (s) => String(s).replace(/(^|[\s(\-/])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 export const initials = (t) => t.slice(0, 2).toUpperCase();
 export const chgClass = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');

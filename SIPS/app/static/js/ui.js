@@ -1,10 +1,9 @@
-// Reusable building blocks (shell, buttons, badges, modal, toast, ticker search ...).
+
 import { api } from './api.js';
 import { append, clear, h, icon, initials, state, titleCase } from './util.js';
 
 export const go = (hash) => { if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
 
-// ---------- buttons / badges ----------
 export function btn(label, { kind = 'secondary', ico, onClick, small, full, disabled, title } = {}) {
   const b = h('button', { class: `btn ${kind}${small ? ' small' : ''}${full ? ' full' : ''}`, type: 'button', disabled, title, onClick },
     ico && icon(ico, small ? 14 : 16), h('span', { class: 'lbl' }, titleCase(label)));
@@ -25,15 +24,15 @@ export function timingBadge(timing) {
   if (!t) return h('span', { class: 'badge pending' }, '—');
   return h('span', { class: `badge ${t[2]}` }, icon(t[1], 16, 'currentColor', 2.25), t[0]);
 }
-// shimmering pill shown while a stock's timing is being calculated
+
 export const pendingBadge = () => h('span', { class: 'skel', title: 'Analyzing', 'aria-label': 'Analyzing', style: { display: 'inline-block', width: '96px', height: '30px', borderRadius: '999px' } });
 export const TIMING_INFO = TIMING;
 
 export function segmented(items, value, onChange) {
-  const el = h('div', { class: 'seg', role: 'tablist' });
-  const set = (v) => { for (const b of el.children) b.classList.toggle('active', b.dataset.v === v); };
+  const el = h('div', { class: 'seg', role: 'group', 'aria-label': 'Display options' });
+  const set = (v) => { for (const b of el.children) { b.classList.toggle('active', b.dataset.v === v); b.setAttribute('aria-pressed', String(b.dataset.v === v)); } };
   for (const it of items) {
-    el.append(h('button', { type: 'button', 'data-v': it.value, class: it.value === value ? 'active' : '', onClick: () => { set(it.value); onChange(it.value); } }, titleCase(it.label)));
+    el.append(h('button', { type: 'button', 'data-v': it.value, 'aria-pressed': String(it.value === value), class: it.value === value ? 'active' : '', onClick: () => { set(it.value); onChange(it.value); } }, titleCase(it.label)));
   }
   el.set = set;
   return el;
@@ -41,8 +40,6 @@ export function segmented(items, value, onChange) {
 
 export const skeleton = (height = 20, width = '100%') => h('div', { class: 'skel', style: { height: height + 'px', width } });
 
-// ---------- skeleton loading ----------
-// A chart-shaped placeholder: faint grid, a pulsing wave and axis labels.
 export function chartSkeleton(height = 300) {
   const el = h('div', { class: 'skel-chart', style: { height: height + 'px' }, role: 'status', 'aria-label': 'Loading chart' });
   el.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true">
@@ -52,19 +49,18 @@ export function chartSkeleton(height = 300) {
   </svg>`;
   return el;
 }
-// A line of placeholder text.
+
 export const skelText = (width = '60%', height = 12) => h('div', { class: 'skel', style: { width, height: height + 'px', borderRadius: '6px' } });
-// <tr> placeholders for a table. widths = one width per column.
+
 export function tableSkeletonRows(count, widths) {
   return Array.from({ length: count }, () => h('tr', { 'aria-hidden': 'true' },
     widths.map((w, i) => h('td', { class: i ? 'r' : '', style: i ? { textAlign: 'right' } : null }, h('div', { class: 'skel', style: { width: w, height: '14px', borderRadius: '6px', marginLeft: i ? 'auto' : null } })))));
 }
-// Same shape as statCard(): label, big value, sub line.
+
 export const statCardSkeleton = () => h('div', { class: 'card stat', 'aria-hidden': 'true' }, skelText('45%', 12), skelText('70%', 26), skelText('55%', 12));
 export const chartCardSkeleton = (height = 290) => h('div', { class: 'card card-pad', style: { display: 'flex', flexDirection: 'column', gap: '16px' }, 'aria-hidden': 'true' },
   h('div', { class: 'card-head' }, skelText('240px', 18), skelText('220px', 14)), chartSkeleton(height));
 
-// First paint while we find out whether you are signed in.
 export function bootSkeleton() {
   const app = clear(document.getElementById('app'));
   app.append(h('div', { class: 'app', 'aria-busy': 'true' },
@@ -82,7 +78,6 @@ export function statCard(label, value, sub) {
   return Object.assign(h('div', { class: 'card stat' }, h('div', { class: 'l' }, titleCase(label)), v, s), { v, s });
 }
 
-// ---------- modal + toast ----------
 export function modal({ title, body, actions = [], dismissible = true }) {
   const root = document.getElementById('overlay-root');
   const close = () => { overlay.remove(); document.removeEventListener('keydown', esc); };
@@ -104,7 +99,6 @@ export function confirmDialog(title, text, confirmLabel, onConfirm) {
     actions: [{ label: 'Cancel' }, { label: confirmLabel, kind: 'danger', onClick: (close) => { close(); onConfirm(); } }] });
 }
 
-// ---------- ticker search (used by the top bar and the watchlist "add" box) ----------
 export function tickerSearch({ placeholder = 'Search', onPick, onSubmit, withIcon = true, big = false }) {
   const input = h('input', { type: 'text', placeholder, autocomplete: 'off', spellcheck: false, 'aria-label': placeholder });
   const list = h('div', { class: 'suggest', hidden: true });
@@ -127,7 +121,7 @@ export function tickerSearch({ placeholder = 'Search', onPick, onSubmit, withIco
     if (!text) { items = []; return close(); }
     timer = setTimeout(async () => {
       const mine = ++seq;
-      try { const r = await api.suggest(text); if (mine === seq) { items = r.items; hot = -1; paint(); } } catch { /* ignore */ }
+      try { const r = await api.suggest(text); if (mine === seq) { items = r.items; hot = -1; paint(); } } catch {  }
     }, 140);
   });
   input.addEventListener('keydown', (e) => {
@@ -144,43 +138,76 @@ export function tickerSearch({ placeholder = 'Search', onPick, onSubmit, withIco
   return { el: wrap, input, value: () => input.value.trim(), clear: () => { input.value = ''; close(); } };
 }
 
-// ---------- app shell ----------
 const NAV = [
   { key: 'watchlist', label: 'Watchlist', ico: 'star', hash: '#/watchlist' },
   { key: 'predict', label: 'Prediction Center', ico: 'trend', hash: '#/predict' },
   { key: 'reports', label: 'Reports', ico: 'file', hash: '#/reports' },
 ];
-const navItem = (n, active) => h('button', { class: `nav${n.key === active ? ' active' : ''}`, type: 'button', title: n.label, onClick: () => go(n.hash) },
+const navItem = (n, active) => h('button', { class: `nav${n.key === active ? ' active' : ''}`, type: 'button', title: n.label, 'aria-label': n.label, 'aria-current': n.key === active ? 'page' : null, onClick: () => go(n.hash) },
   icon(n.ico, 20), h('span', { class: 'label' }, n.label));
+
+function userMenu() {
+  const menu = h('div', { class: 'user-menu', role: 'menu', hidden: true },
+    h('div', { class: 'who' }, 'Signed in as', h('b', {}, state.user.name)),
+    h('button', { type: 'button', role: 'menuitem', onClick: () => { close(); go('#/account'); } }, icon('user', 16, '#64748B'), 'Account'),
+    h('button', { type: 'button', role: 'menuitem', onClick: () => { close(); window.dispatchEvent(new Event('logout')); } }, icon('logout', 16, '#64748B'), 'Log out'));
+  const trigger = h('button', { class: 'user-btn', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onClick: (e) => { e.stopPropagation(); menu.hidden ? open() : close(); } },
+    h('div', { class: 'avatar' }, (state.user.name[0] || 'U').toUpperCase()), h('span', { class: 'nm-text' }, state.user.name), icon('chev', 14, '#64748B'));
+  const away = (e) => { if (!wrap.contains(e.target)) close(); };
+  const esc = (e) => { if (e.key === 'Escape') { close(); trigger.focus(); } };
+  const wrap = h('div', { class: 'user-wrap' }, trigger, menu);
+  function open() { menu.hidden = false; trigger.setAttribute('aria-expanded', 'true'); document.addEventListener('click', away); document.addEventListener('keydown', esc); }
+  function close() { menu.hidden = true; trigger.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away); document.removeEventListener('keydown', esc); }
+  return wrap;
+}
 
 export function shell(active, title) {
   const app = clear(document.getElementById('app'));
   const side = h('aside', { class: 'sidebar' },
     h('div', { class: 'logo' }, h('div', { class: 'logo-mark' }, icon('chart', 20, '#fff', 2.25)),
       h('div', { class: 'logo-text' }, h('div', { class: 'logo-name' }, 'SIPS'), h('div', { class: 'logo-sub' }, 'Investment Prediction'))),
-    h('div', { class: 'menu-label' }, 'MENU'),
+    h('div', { class: 'menu-label' }, 'WORKSPACE'),
     NAV.map((n) => navItem(n, active)),
     h('div', { class: 'nav-spacer' }),
+    h('div', { class: 'menu-label' }, 'PERSONAL'),
     navItem({ key: 'account', label: 'Account', ico: 'user', hash: '#/account' }, active),
+    navItem({ key: 'settings', label: 'Settings', ico: 'settings', hash: '#/settings' }, active),
     h('button', { class: 'nav', type: 'button', title: 'Log out', onClick: () => window.dispatchEvent(new Event('logout')) }, icon('logout', 20), h('span', { class: 'label' }, 'Log Out')));
 
   const search = tickerSearch({
-    placeholder: 'Search',
+    placeholder: 'Search stocks…',
     onPick: async (it) => {
       if (it.on_watchlist) return go(`#/stock/${it.ticker}`);
       try { toast(`Adding ${it.ticker}…`); await api.addStock(it.ticker); go(`#/stock/${it.ticker}`); }
       catch (e) { toast(e.message, 'error'); }
     },
   });
-  const top = h('header', { class: 'topbar' }, h('h1', {}, titleCase(title)), h('div', { class: 'spacer' }), search.el,
+  const collapse = h('button', { class: 'icon-btn sidebar-toggle', type: 'button', 'aria-label': 'Collapse sidebar', 'aria-expanded': 'true' }, icon('left', 18));
+  const top = h('header', { class: 'topbar' }, collapse, h('h1', { class: 'topbar-title' }, titleCase(title)), h('div', { class: 'spacer' }), search.el,
     h('div', { class: 'rate-chip', title: state.fx.date ? `USD/PHP as of ${state.fx.date}` : 'Fallback USD/PHP rate' }, `$1 = ₱${state.fx.rate.toFixed(2)}`),
-    h('div', { class: 'user' }, h('div', { class: 'avatar' }, 'U'), h('span', {}, 'User')));
-  const content = h('div', { class: 'content' });
-  app.append(h('div', { class: 'app' }, side, h('div', { class: 'main' }, top, content)));
+    userMenu());
+  const content = h('main', { class: 'content', id: 'main-content', tabindex: -1 });
+  content.fixed = h('div', { class: 'page-fixed' });
+  content.scroller = h('div', { class: 'page-scroll', tabindex: 0, 'aria-label': `${title} content` });
+  content.append(content.fixed, content.scroller);
+  const layout = h('div', { class: 'app' }, side, h('div', { class: 'main' }, top, content));
+  const setCollapsed = (value) => {
+    layout.classList.toggle('sidebar-collapsed', value);
+    collapse.setAttribute('aria-expanded', String(!value));
+    collapse.setAttribute('aria-label', value ? 'Expand sidebar' : 'Collapse sidebar');
+    collapse.title = value ? 'Expand sidebar' : 'Collapse sidebar';
+    collapse.replaceChildren(icon(value ? 'right' : 'left', 18));
+    try { localStorage.setItem('sips.sidebarCollapsed', String(value)); } catch {  }
+    window.dispatchEvent(new Event('resize'));
+  };
+  let collapsed = false;
+  try { collapsed = localStorage.getItem('sips.sidebarCollapsed') === 'true'; } catch {  }
+  collapse.addEventListener('click', () => setCollapsed(!layout.classList.contains('sidebar-collapsed')));
+  app.append(h('a', { class: 'skip-link', href: '#main-content', onClick: (e) => { e.preventDefault(); content.focus(); } }, 'Skip to content'), layout);
+  setCollapsed(collapsed);
   return content;
 }
 
-// ---------- forecast length picker: "[ 2 ] [Weeks v]" ----------
 export const HORIZON_MAX = { days: 365, weeks: 52, months: 12 };
 export function horizonPicker({ amount = 1, unit = 'weeks', onChange = () => {}, onSubmit = null } = {}) {
   if (!HORIZON_MAX[unit]) unit = 'weeks';
@@ -202,8 +229,8 @@ export function horizonPicker({ amount = 1, unit = 'weeks', onChange = () => {},
     return v;
   };
   const fire = (delay) => { clearTimeout(timer); timer = setTimeout(() => { const v = validate(); if (v) onChange(v); }, delay); };
-  num.addEventListener('input', () => fire(250));                               // onChange only records the draft value; it never runs anything
-  num.addEventListener('keydown', (e) => {                                      // Enter = same as pressing the page's main button
+  num.addEventListener('input', () => fire(250));
+  num.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); const v = validate(); if (v) { onChange(v); if (onSubmit) onSubmit(v); } }
   });
   sel.addEventListener('change', () => {

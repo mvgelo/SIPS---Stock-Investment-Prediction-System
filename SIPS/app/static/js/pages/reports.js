@@ -4,7 +4,6 @@ import { clear, h, icon, stamp, forecastLength } from '../util.js';
 
 const TYPE_LABEL = { prediction: 'Prediction', trend: 'Trend' };
 
-// Placeholder with the same layout as the page, shown while reports and the watchlist load.
 function reportsSkeleton() {
   const field = () => h('div', { style: { display: 'grid', gap: '8px' } }, skelText('70px', 12), h('div', { class: 'skel', style: { height: '42px' } }));
   return h('div', { class: 'reports-grid', role: 'status', 'aria-label': 'Loading reports' },
@@ -21,14 +20,13 @@ export async function reportsPage(params = {}) {
   let reports = [], wl = [], selected = null, generating = false;
 
   const placeholder = reportsSkeleton();
-  content.append(placeholder);
+  content.scroller.append(placeholder);
   const [r, w] = await Promise.allSettled([api.reports(), api.watchlist()]);
   placeholder.remove();
   if (r.status === 'fulfilled') reports = r.value.items;
   if (w.status === 'fulfilled') wl = w.value.items.map((i) => i.ticker);
   const failed = r.status === 'rejected' ? r.reason.message : null;
 
-  // ---------- left: list + preview ----------
   const tbody = h('tbody');
   const listCard = h('div', { class: 'card', style: { overflow: 'hidden' } },
     h('div', { class: 'card-head', style: { padding: '16px 24px' } }, h('span', { class: 'card-title' }, 'Generated Reports')),
@@ -42,7 +40,7 @@ export async function reportsPage(params = {}) {
   function renderPreview() {
     const rep = reports.find((x) => x.id === selected);
     clear(stage); clear(exportSlot);
-    if (generating) {                                      // a report is being built: show a page-shaped placeholder
+    if (generating) {
       previewTitle.textContent = 'Generating Report…';
       stage.append(h('div', { class: 'skel', style: { height: '760px', borderRadius: '4px' }, role: 'status', 'aria-label': 'Generating report' }));
       return;
@@ -53,7 +51,7 @@ export async function reportsPage(params = {}) {
     const frame = h('iframe', { src: api.reportUrl(rep.id) + '#toolbar=0&view=FitH', title: rep.title, style: { display: 'none' } });
     const show = () => { if (loadingBox.isConnected) { loadingBox.remove(); frame.style.display = 'block'; } };
     frame.addEventListener('load', show);
-    setTimeout(show, 5000);                                // never leave the placeholder up if the viewer doesn't fire "load"
+    setTimeout(show, 5000);
     stage.append(loadingBox, frame);
     exportSlot.append(h('a', { class: 'btn primary', href: api.reportUrl(rep.id, true), download: '' }, icon('download', 16), 'Export As PDF'));
   }
@@ -61,12 +59,12 @@ export async function reportsPage(params = {}) {
     clear(tbody);
     if (generating) tbody.append(...tableSkeletonRows(1, ['220px', '70px', '120px', '120px']));
     if (!reports.length && !generating) {
-      tbody.append(h('tr', {}, h('td', { colspan: 4 }, emptyState('file', 'No reports yet', 'Generate one with the panel on the right.'))));
+      tbody.append(h('tr', {}, h('td', { colspan: 4 }, emptyState('file', 'No reports yet', 'Choose your report options, then generate a report.'))));
       return;
     }
     for (const rep of reports) {
       tbody.append(h('tr', { class: `clickable${rep.id === selected ? ' selected' : ''}`, onClick: () => { selected = rep.id; renderRows(); renderPreview(); } },
-        h('td', {}, h('div', { class: 'stock-cell' }, h('div', { class: 'tile', style: { background: rep.id === selected ? '#fff' : 'var(--bg-app)', color: rep.id === selected ? 'var(--brand)' : 'var(--text-2)' } }, icon('file', 18)),
+        h('td', {}, h('div', { class: 'stock-cell' }, h('div', { class: 'tile', style: { background: rep.id === selected ? 'var(--bg-surface)' : 'var(--bg-app)', color: rep.id === selected ? 'var(--brand)' : 'var(--text-2)' } }, icon('file', 18)),
           h('div', { class: 'tk', style: { fontSize: '13px' } }, rep.title))),
         h('td', {}, h('span', { class: `pill ${rep.type}` }, TYPE_LABEL[rep.type] || rep.type)),
         h('td', { class: 'num muted', style: { whiteSpace: 'nowrap' } }, stamp(rep.created_at)),
@@ -83,9 +81,8 @@ export async function reportsPage(params = {}) {
     }
   }
 
-  // ---------- right: generate panel ----------
   let type = params.type === 'trend' ? 'trend' : 'prediction';
-  const initial = forecastLength.fromParams(params);   // URL value, else the length you last chose
+  const initial = forecastLength.fromParams(params);
   const stockSel = h('select', { class: 'select', 'aria-label': 'Stock' }, wl.map((t) => h('option', { value: t, selected: t === (params.stock || '').toUpperCase() }, t)));
   const radios = ['prediction', 'trend'].map((v) => {
     const input = h('input', { type: 'radio', name: 'rtype', value: v, checked: v === type });
@@ -108,18 +105,21 @@ export async function reportsPage(params = {}) {
     } catch (e) { generating = false; renderRows(); renderPreview(); toast(e.message, 'error'); }
     finally { genBtn.busy(false); }
   } });
-  const panel = h('div', { class: 'card card-pad panel-stack' },
-    h('div', { class: 'card-title' }, 'Generate New Report'),
+  const panel = h('div', { class: 'card card-pad panel-stack sticky-actions report-actions' },
+    h('details', { class: 'report-settings', open: window.matchMedia('(min-width: 1101px)').matches },
+      h('summary', { class: 'card-title' }, 'Report Options'),
+      h('div', { class: 'report-fields' },
     wl.length ? null : h('div', { class: 'banner warn' }, 'Add a stock to your watchlist to generate reports.'),
     h('div', { class: 'field' }, h('label', {}, 'Stock'), stockSel),
     h('div', { class: 'field' }, h('label', {}, 'Report Type'), ...radios),
     h('div', { class: 'field' }, h('label', {}, 'Forecast Length'), picker.el),
     h('div', { class: 'field', style: { gap: '10px' } }, h('label', {}, 'Include'), checkRow('history', 'Historical Price Chart'), checkRow('forecast', 'Predicted Trajectory'), checkRow('timing', 'Timing Evaluation')),
-    h('div', { class: 'field' }, h('label', {}, 'Format'), h('select', { class: 'select', disabled: true }, h('option', {}, 'PDF Document'))),
+    h('p', { class: 'muted report-format' }, 'PDF format'))),
     genBtn);
 
-  if (failed) content.append(h('div', { class: 'banner error' }, failed));
-  content.append(h('div', { class: 'reports-grid' }, h('div', { class: 'stack' }, listCard, previewCard), panel));
+  if (failed) content.fixed.append(h('div', { class: 'banner error' }, failed));
+  content.scroller.classList.add('reports-scroll');
+  content.scroller.append(h('div', { class: 'reports-grid' }, panel, h('div', { class: 'stack report-results' }, listCard, previewCard)));
   if (reports.length) selected = reports[0].id;
   renderRows(); renderPreview();
 }
